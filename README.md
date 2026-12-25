@@ -35,7 +35,7 @@ Bei der Subdomain **Node.js** öffnen:
 | Dokumentenstamm | `/scan.eure-domain.de/plesk/public` |
 | Startdatei | `app.js` |
 
-Der Dokumentenstamm muss auf `public` zeigen, sonst wäre der übrige Code von außen abrufbar.
+Der Dokumentenstamm muss auf `plesk/public` zeigen. Zeigt er auf den Hauptordner, startet die App nicht und es erscheint nur ein Hinweis auf diese Einstellung.
 
 **Zwischenstand prüfen:** `https://scan.eure-domain.de/?test` auf beiden Handys öffnen und einen Brief fotografieren. Das geht ohne Anmeldung und ohne die nächsten Schritte.
 

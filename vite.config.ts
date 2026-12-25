@@ -29,8 +29,14 @@ function demo(): Plugin {
   }
 }
 
+/** Der Hinweis in index.html ist nur zu sehen, wenn ein Webserver den Quellordner statt der gebauten App ausliefert. */
+const ohneHinweis: Plugin = {
+  name: 'ohne-hinweis',
+  transformIndexHtml: (html) => html.replace(/<!--hinweis-->[\s\S]*<!--\/hinweis-->/, '<p>Wird geladen …</p>'),
+}
+
 export default defineConfig({
-  plugins: [react(), demo()],
+  plugins: [react(), demo(), ohneHinweis],
   // Manche Webserver kennen die Endung .mjs nicht, der Browser verweigert dann den PDF-Teil.
   build: { rollupOptions: { output: {
     assetFileNames: (d) => (d.names[0]?.endsWith('.mjs') ? 'assets/[name]-[hash].js' : 'assets/[name]-[hash][extname]'),

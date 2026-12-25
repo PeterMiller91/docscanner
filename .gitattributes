@@ -1,0 +1,2 @@
+plesk/app.js -diff linguist-generated
+plesk/web/** -diff linguist-generated

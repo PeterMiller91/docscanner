@@ -1,0 +1,1 @@
+var e=`/assets/pdf.worker-BFJULut3.js`;export{e as default};

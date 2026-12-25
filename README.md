@@ -13,7 +13,7 @@ Google und die KI sind dabei simuliert. Die Erkennung liefert immer dasselbe Bei
 
 ## Einrichten auf netcup (einmalig)
 
-Voraussetzung: Webhosting 4000 oder 8000 (Node.js). Im Ordner `plesk/` liegt die fertig gebaute App, auf dem Server ist kein `npm install` und kein Build nötig.
+Voraussetzung: Webhosting 4000 oder 8000 (Node.js). Im Hauptverzeichnis liegt die fertig gebaute App, auf dem Server ist kein Build nötig. Der Quellcode steht in `quelle/`.
 
 ### 1. App über Git holen
 
@@ -31,11 +31,11 @@ Bei der Subdomain **Node.js** öffnen:
 |---|---|
 | Node.js-Version | 20 oder neuer (mindestens 20.12) |
 | Anwendungsmodus | production |
-| Anwendungsstamm | `/scan.eure-domain.de/plesk` |
-| Dokumentenstamm | `/scan.eure-domain.de/plesk/public` |
+| Anwendungsstamm | `/scan.eure-domain.de` |
+| Dokumentenstamm | `/scan.eure-domain.de/public` |
 | Startdatei | `app.js` |
 
-Der Dokumentenstamm muss auf `plesk/public` zeigen. Zeigt er auf den Hauptordner, startet die App nicht und es erscheint nur ein Hinweis auf diese Einstellung.
+Hat Plesk die App schon einmal als Vite-Webseite eingerichtet (Meldung „Der Build hat keine index.html erzeugt“), unter Node.js den Bereitstellungs-Assistenten erneut ausführen oder die Werte oben von Hand eintragen. Einen Build-Schritt braucht die App nicht.
 
 **Zwischenstand prüfen:** `https://scan.eure-domain.de/?test` auf beiden Handys öffnen und einen Brief fotografieren. Das geht ohne Anmeldung und ohne die nächsten Schritte.
 
@@ -63,7 +63,7 @@ Der Ordner `scan-ablage` enthält auch die Daten der App. Er darf nie in einem �
 
 ## Aktualisieren
 
-In Plesk bei **Git** auf „Pull“ klicken, oder per SSH im Repository `git pull`. Jede neue Version ändert `plesk/tmp/restart.txt`, dadurch startet die App von selbst neu. Falls nicht: in Plesk bei Node.js „App neu starten“.
+In Plesk bei **Git** auf „Pull“ klicken, oder per SSH im Repository `git pull`. Jede neue Version ändert `tmp/restart.txt`, dadurch startet die App von selbst neu. Falls nicht: in Plesk bei Node.js „App neu starten“.
 
 Wer nach jedem Push automatisch aktualisieren will, trägt die Webhook-Adresse aus den Plesk-Git-Einstellungen in GitHub unter Settings > Webhooks ein.
 
@@ -81,16 +81,17 @@ Wer nach jedem Push automatisch aktualisieren will, trägt die Webhook-Adresse a
 ## Entwicklung
 
 ```bash
+cd quelle && npm ci
 npm test         # Server, Abläufe und KI-Anfrage gegen simulierte Dienste
-npm run build    # Typprüfung, danach neue Fassung in plesk/
+npm run build    # Typprüfung, danach neue fertige App im Hauptverzeichnis
 ```
 
-Nach Änderungen immer `npm run build` ausführen und `plesk/` mit einchecken, sonst kommt auf dem Server nichts Neues an.
+Nach Änderungen immer `npm run build` ausführen und die geänderten Dateien im Hauptverzeichnis mit einchecken, sonst kommt auf dem Server nichts Neues an.
 
 | Ordner | Inhalt |
 |---|---|
-| `src/` | Oberfläche |
-| `server/` | Anmeldung, Drive, Erkennung, Ablage |
-| `shared/` | Felder, Kategorien, Dateinamen |
-| `plesk/` | Fertige App für den Server, erzeugt durch `npm run build` |
-| `dev/` | Simulierte Dienste für Tests und Demo |
+| `quelle/src/` | Oberfläche |
+| `quelle/server/` | Anmeldung, Drive, Erkennung, Ablage |
+| `quelle/shared/` | Felder, Kategorien, Dateinamen |
+| `app.js`, `web/` | Fertige App für den Server, erzeugt durch `npm run build` |
+| `quelle/dev/` | Simulierte Dienste für Tests und Demo |

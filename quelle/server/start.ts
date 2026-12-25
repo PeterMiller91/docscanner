@@ -1,4 +1,4 @@
-// Einstieg auf dem Server. Plesk startet die gebündelte Fassung plesk/app.js über Phusion Passenger.
+// Einstieg auf dem Server. Plesk startet die gebündelte Fassung app.js über Phusion Passenger.
 import { existsSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { createServer, type ServerResponse } from 'node:http'

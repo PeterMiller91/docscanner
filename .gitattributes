@@ -1,2 +1,2 @@
-plesk/app.js -diff linguist-generated
-plesk/web/** -diff linguist-generated
+app.js -diff linguist-generated
+web/** -diff linguist-generated

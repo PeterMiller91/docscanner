@@ -1,0 +1,9 @@
+# Zeigt der Dokumentenstamm auf dieses Verzeichnis statt auf public/, liefert Apache die Oberfläche aus web/.
+# Alles unter /api/ geht weiter an die Node-App. Bei Dokumentenstamm public/ greifen diese Regeln nicht.
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteRule ^$ web/index.html [L]
+RewriteRule ^(assets/.+|icon[^/]*|app\.webmanifest)$ web/$1 [L]
+RewriteRule ^(quelle|tmp)/ - [F]
+</IfModule>
+AddType application/manifest+json .webmanifest

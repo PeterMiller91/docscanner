@@ -36,6 +36,10 @@ button:disabled { opacity: 0.55; }
 .still { min-height: 44px; padding: 8px 0; border: 0; background: none; color: var(--gruen); font-weight: 600; cursor: pointer; }
 a.still { display: inline-flex; align-items: center; }
 .scannen { min-height: 112px; border: 0; border-radius: 16px; background: var(--gruen); color: var(--aufgruen); font-size: 1.3rem; font-weight: 700; cursor: pointer; }
+.scannen span { display: block; margin-top: 4px; font-size: 0.85rem; font-weight: 500; }
+.umschalter { display: grid; grid-auto-flow: column; grid-auto-columns: auto; gap: 4px; padding: 4px; border-radius: 14px; background: var(--linie); overflow-x: auto; }
+.umschalter button { min-height: 44px; padding: 0 8px; border: 0; border-radius: 10px; background: none; font-size: 0.95rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.umschalter button[aria-pressed='true'] { background: var(--papier); color: var(--gruen); box-shadow: 0 1px 3px #0003; }
 .reihe { display: flex; gap: 10px; }
 .reihe > * { flex: 1; padding-inline: 8px; }
 

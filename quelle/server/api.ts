@@ -237,13 +237,14 @@ async function dokument(u: Umgebung, anfrage: Request, nutzer: Nutzer, id: strin
   if (methode === 'POST' && was === 'fertig') {
     if (!v) throw new AppFehler(404, 'Dokument nicht gefunden.')
     if (v.status !== 'laedt') return json({ ok: true })
-    const { seiten, ohneKi } = (await anfrage.json()) as { seiten: number; ohneKi: boolean }
+    const { seiten, ohneKi, person } = (await anfrage.json()) as { seiten: number; ohneKi: boolean; person?: string }
     if (!Number.isInteger(seiten) || seiten < 1 || seiten > MAX_SEITEN) throw new AppFehler(400, 'Ungültige Seitenzahl.')
     const da = new Set(await u.speicher.liste(seitenPraefix(id)))
     for (let n = 1; n <= seiten; n++) {
       if (!da.has(seiteKey(id, n))) throw new AppFehler(409, `Seite ${n} ist nicht angekommen. Bitte erneut senden.`)
     }
-    return starte(u, { ...v, seiten, ohneKi: ohneKi === true })
+    const gewaehlt = personen(u.konfiguration).find((p) => p === person)
+    return starte(u, { ...v, seiten, ohneKi: ohneKi === true, ...(gewaehlt ? { person: gewaehlt } : {}) })
   }
 
   if (methode === 'POST' && was === 'erneut') {

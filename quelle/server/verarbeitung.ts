@@ -10,6 +10,8 @@ export interface Vorgang {
   status: 'laedt' | 'verarbeitet' | 'pruefen'
   seiten: number
   ohneKi: boolean
+  /** Beim Scannen gewählte Person, geht dem Vorschlag der KI vor */
+  person?: string
   erfasstVon: string
   erfasstAm: string
   /** Beginn der laufenden Verarbeitung, um hängende Vorgänge zu erkennen */
@@ -103,6 +105,7 @@ export async function verarbeite(u: Umgebung, id: string): Promise<void> {
       hinweis: v.inDrive ? `${grund} Das PDF liegt sicher im Eingang.` : `${grund} Bitte erneut versuchen.`,
     }
   }
+  if (v.person) ergebnis.vorschlag = { ...ergebnis.vorschlag, person: v.person }
   // Wurde der Vorgang inzwischen verworfen oder neu gestartet, gewinnt der neuere Stand.
   const jetzt = await u.speicher.json<Vorgang>(vorgangKey(id))
   if (!jetzt || jetzt.status !== 'verarbeitet' || jetzt.seit !== seit) return

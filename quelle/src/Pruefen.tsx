@@ -42,7 +42,7 @@ export function Pruefen({ id, start, kategorien, personen, seiten, unleserlich, 
     const felder = { ...f, betrag: zahl }
     const problem = pruefeFelder(felder, kategorien, personen)
     if (problem) return setFehler(problem)
-    void tue(() => api.ablegen(id, felder), `Abgelegt unter ${felder.kategorie}`)
+    void tue(() => api.ablegen(id, felder), `Abgelegt unter ${felder.kategorie} (${felder.person})`)
   }
 
   return (

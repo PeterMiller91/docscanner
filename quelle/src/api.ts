@@ -1,4 +1,5 @@
 import type { AbgelegtesDokument, Felder, Sicherheitslage, Status, Uebersicht } from '../shared/dokument.ts'
+import type { Paket } from './zwischenspeicher.ts'
 
 export class ApiFehler extends Error {
   constructor(message: string, public code: string) { super(message) }
@@ -33,10 +34,10 @@ export const ablegen = (id: string, f: Felder) => rufe<AbgelegtesDokument>(`doku
 export const seitenUrl = (id: string, n: number) => `/api/dokumente/${id}/seiten/${n}`
 
 /** Wiederholbar: gleiche ID, bereits gesendete Seiten werden übersprungen. */
-export async function sendeScan(id: string, seiten: Blob[], ohneKi: boolean, ab: number, fortschritt: (n: number) => void) {
+export async function sendeScan({ id, seiten, ohneKi, person }: Paket, ab: number, fortschritt: (n: number) => void) {
   for (let i = ab; i < seiten.length; i++) {
     await rufe(`dokumente/${id}/seiten/${i + 1}`, { method: 'PUT', body: seiten[i]!, headers: { 'Content-Type': 'image/jpeg' } })
     fortschritt(i + 1)
   }
-  await rufe(`dokumente/${id}/fertig`, sende('POST', { seiten: seiten.length, ohneKi }))
+  await rufe(`dokumente/${id}/fertig`, sende('POST', { seiten: seiten.length, ohneKi, person }))
 }

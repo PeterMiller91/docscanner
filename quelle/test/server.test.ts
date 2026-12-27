@@ -243,6 +243,19 @@ describe('Vom Scan zur Ablage', () => {
     expect(sim.google.pfade().filter((p) => p.endsWith('.pdf'))).toHaveLength(1)
     expect(await sim.speicher.liste('seiten/')).toEqual([])
   })
+  it('trägt die beim Scannen gewählte Person ein, auch gegen die KI und ohne sie', async () => {
+    const cookie = await eingerichtet()
+    for (const [i, ohneKi] of [false, true].entries()) {
+      const id = ID.replace(/1$/, String(i + 2))
+      await rufe(`dokumente/${id}/seiten/1`, cookie, { method: 'PUT', body: JPEG })
+      await post(`dokumente/${id}/fertig`, cookie, { seiten: 1, ohneKi, person: 'Ben' })
+    }
+    await rufe(`dokumente/${ID}/seiten/1`, cookie, { method: 'PUT', body: JPEG })
+    await post(`dokumente/${ID}/fertig`, cookie, { seiten: 1, ohneKi: true, person: 'Eve' })
+    await sim.fertig()
+    const personen = Object.fromEntries((await uebersicht(cookie)).offen.map((d) => [d.id.slice(-1), d.vorschlag.person]))
+    expect(personen).toEqual({ 1: '', 2: 'Ben', 3: 'Ben' })
+  })
   it('schickt mit „Ohne KI“ nichts an die Erkennung', async () => {
     const cookie = await eingerichtet()
     sim.u.erkenne = vi.fn()

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { AbgelegtesDokument, Status, Uebersicht } from '../shared/dokument.ts'
+import { GEMEINSAM, type AbgelegtesDokument, type Status, type Uebersicht } from '../shared/dokument.ts'
 import * as api from './api.ts'
 import { Anmelden } from './Anmelden.tsx'
 import { Sicherheit } from './Sicherheit.tsx'
@@ -18,6 +18,10 @@ const MELDUNGEN: Record<string, string> = {
 const datumDe = (iso: string) => (iso ? iso.split('-').reverse().join('.') : 'ohne Datum')
 const euro = (n: number) => n.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' })
 
+const ALLE = ''
+const GEWAEHLT = 'person'
+const leseAuswahl = () => { try { return localStorage.getItem(GEWAEHLT) ?? ALLE } catch { return ALLE } }
+
 /** gemerkt: liegt auch im Zwischenspeicher des Handys und übersteht einen Neustart */
 interface Sendung extends Paket { gesendet: number; fehler: string; gemerkt: boolean }
 type Ansicht = { was: 'start' } | { was: 'scan' } | { was: 'test' } | { was: 'sicherheit' } | { was: 'pruefen'; id: string }
@@ -29,6 +33,14 @@ export function App() {
   const [meldung, setMeldung] = useState('')
   const [fehler, setFehler] = useState('')
   const [sendungen, setSendungen] = useState<Sendung[]>([])
+
+  const [auswahl, setAuswahl] = useState(leseAuswahl)
+  // Ein gemerkter Name kann aus den Einstellungen verschwunden sein.
+  const person = status?.personen?.includes(auswahl) ? auswahl : ALLE
+  const waehle = (p: string) => {
+    setAuswahl(p)
+    try { localStorage.setItem(GEWAEHLT, p) } catch { /* dann nur bis zum Schließen */ }
+  }
 
   const lade = useCallback(async () => {
     try {
@@ -79,7 +91,7 @@ export function App() {
     const aendere = (teil: Partial<Sendung>) => setSendungen((alt) => alt.map((x) => (x.id === s.id ? { ...x, ...teil } : x)))
     aendere({ fehler: '' })
     try {
-      await api.sendeScan(s.id, s.seiten, s.ohneKi, gesendet, (n) => { gesendet = n; aendere({ gesendet: n }) })
+      await api.sendeScan(s, gesendet, (n) => { gesendet = n; aendere({ gesendet: n }) })
       await loeschePaket(s.id).catch(() => {})
       setSendungen((alt) => alt.filter((x) => x.id !== s.id))
       await lade()
@@ -148,7 +160,7 @@ export function App() {
 
   if (ansicht.was === 'scan') {
     return <Scanner schliessen={start} senden={(seiten, ohneKi) => {
-      const paket: Paket = { id: crypto.randomUUID(), seiten, ohneKi }
+      const paket: Paket = { id: crypto.randomUUID(), seiten, ohneKi, ...(person ? { person } : {}) }
       void merkePaket(paket).then(() => true, () => false).then((gemerkt) => {
         const s: Sendung = { ...paket, gesendet: 0, fehler: '', gemerkt }
         setSendungen((alt) => [...alt, s])
@@ -175,7 +187,15 @@ export function App() {
       </header>
       {meldung && <p className="meldung gut" role="status">{meldung}</p>}
       {fehler && <p className="meldung schlecht" role="alert">{fehler}</p>}
-      <button className="scannen" onClick={() => { setMeldung(''); setAnsicht({ was: 'scan' }) }}>Dokument scannen</button>
+      <div className="umschalter" role="group" aria-label="Dokumente von">
+        {[ALLE, ...(status.personen ?? [])].map((p) => (
+          <button key={p} aria-pressed={p === person} onClick={() => waehle(p)}>{p || 'Alle'}</button>
+        ))}
+      </div>
+      <button className="scannen" onClick={() => { setMeldung(''); setAnsicht({ was: 'scan' }) }}>
+        Dokument scannen
+        {person && <span>{person === GEMEINSAM ? 'für euch beide' : `für ${person}`}</span>}
+      </button>
 
       {sendungen.map((s) => (
         <div key={s.id} className="meldung" role="status">
@@ -200,29 +220,30 @@ export function App() {
           </ul>
         </section>
       )}
-      {daten && <Archiv dokumente={daten.abgelegt} kategorien={daten.kategorien} oeffne={(id) => setAnsicht({ was: 'pruefen', id })} />}
+      {daten && <Archiv person={person} dokumente={daten.abgelegt} kategorien={daten.kategorien} oeffne={(id) => setAnsicht({ was: 'pruefen', id })} />}
       {status.ordnerLink && <a className="still" href={status.ordnerLink} target="_blank" rel="noreferrer">Ganze Ablage in Drive öffnen</a>}
     </main>
   )
 }
 
-function Archiv({ dokumente, kategorien, oeffne }: { dokumente: AbgelegtesDokument[]; kategorien: string[]; oeffne: (id: string) => void }) {
+function Archiv({ person, dokumente, kategorien, oeffne }: { person: string; dokumente: AbgelegtesDokument[]; kategorien: string[]; oeffne: (id: string) => void }) {
   const [suche, setSuche] = useState('')
   const [kategorie, setKategorie] = useState('')
   const treffer = useMemo(() => {
     const worte = suche.toLocaleLowerCase('de').split(/\s+/).filter(Boolean)
     return dokumente.filter((d) => {
+      if (person && d.person !== person) return false
       if (kategorie && d.kategorie !== kategorie) return false
       const text = [d.absender, d.titel, d.kategorie, d.person, d.dokumentdatum, datumDe(d.dokumentdatum)].join(' ').toLocaleLowerCase('de')
       return worte.every((w) => text.includes(w))
     })
-  }, [dokumente, suche, kategorie])
+  }, [dokumente, person, suche, kategorie])
   if (!dokumente.length) return <p className="leer">Noch nichts abgelegt. Der erste Brief dauert keine Minute.</p>
   const gefiltert = suche || kategorie
   const sichtbar = gefiltert ? treffer.slice(0, 100) : treffer.slice(0, 15)
   return (
     <section>
-      <h2>Abgelegt</h2>
+      <h2>Abgelegt{person && `: ${person}`} ({treffer.length})</h2>
       <div className="suche">
         <input type="search" placeholder="Suchen" aria-label="Suchen" value={suche} onChange={(e) => setSuche(e.target.value)} />
         <select aria-label="Kategorie" value={kategorie} onChange={(e) => setKategorie(e.target.value)}>
@@ -230,7 +251,7 @@ function Archiv({ dokumente, kategorien, oeffne }: { dokumente: AbgelegtesDokume
           {kategorien.map((k) => <option key={k}>{k}</option>)}
         </select>
       </div>
-      {treffer.length === 0 && <p className="leer">Nichts gefunden.</p>}
+      {treffer.length === 0 && <p className="leer">{gefiltert ? 'Nichts gefunden.' : `Für ${person} ist noch nichts abgelegt.`}</p>}
       <ul className="liste">
         {sichtbar.map((d) => (
           <li key={d.id}>

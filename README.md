@@ -82,6 +82,7 @@ Wer nach jedem Push automatisch aktualisieren will, trägt die Webhook-Adresse a
 
 ## Gut zu wissen
 
+- **Umschalter oben:** filtert „Abgelegt“ nach Person und trägt sie bei neuen Scans ein. „Zu prüfen“ zeigt immer alles. Er ist kein Zugriffsschutz, alle Nutzer sehen alle Dokumente. Die Reihenfolge der Namen folgt `NUTZER`.
 - **Kategorien ändern:** im Sheet `Dokumentenregister`, Blatt `Kategorien`. Beim Umbenennen entsteht ein neuer Ordner, alte Dateien bleiben im bisherigen.
 - **Spalten im Blatt `Dokumente`** nicht verschieben, die App liest sie nach Position. Sortieren ist in Ordnung.
 - **Einstellungen ändern:** danach in Plesk die App neu starten.

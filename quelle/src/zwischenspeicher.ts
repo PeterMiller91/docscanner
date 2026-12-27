@@ -1,5 +1,5 @@
 // Seiten überstehen hier, dass Android den Browser beendet, während die Kamera offen ist, und Zeiten ohne Netz.
-export interface Paket { id: string; seiten: Blob[]; ohneKi: boolean }
+export interface Paket { id: string; seiten: Blob[]; ohneKi: boolean; person?: string }
 
 const ENTWURF = 'entwurf'
 let offen: Promise<IDBDatabase> | undefined

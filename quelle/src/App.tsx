@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { AbgelegtesDokument, Status, Uebersicht } from '../shared/dokument.ts'
 import * as api from './api.ts'
+import { Anmelden } from './Anmelden.tsx'
+import { Sicherheit } from './Sicherheit.tsx'
 import { Pruefen } from './Pruefen.tsx'
 import { Scanner } from './Scanner.tsx'
 import { leseEntwurf, lesePakete, loeschePaket, merkePaket, type Paket } from './zwischenspeicher.ts'
@@ -18,7 +20,7 @@ const euro = (n: number) => n.toLocaleString('de-DE', { style: 'currency', curre
 
 /** gemerkt: liegt auch im Zwischenspeicher des Handys und übersteht einen Neustart */
 interface Sendung extends Paket { gesendet: number; fehler: string; gemerkt: boolean }
-type Ansicht = { was: 'start' } | { was: 'scan' } | { was: 'test' } | { was: 'pruefen'; id: string }
+type Ansicht = { was: 'start' } | { was: 'scan' } | { was: 'test' } | { was: 'sicherheit' } | { was: 'pruefen'; id: string }
 
 export function App() {
   const [status, setStatus] = useState<Status | null>(null)
@@ -120,16 +122,10 @@ export function App() {
     )
   }
   if (!status.angemeldet) {
-    return (
-      <main className="mitte">
-        <h1>Familienablage</h1>
-        <p>Brief fotografieren, kurz prüfen, fertig in Google Drive abgelegt.</p>
-        {meldung && <p className="meldung schlecht">{meldung}</p>}
-        <a className="knopf haupt" href="/api/anmelden">Mit Google anmelden</a>
-        <button className="still" onClick={() => setAnsicht({ was: 'test' })}>Zuschnitt ohne Anmeldung testen</button>
-      </main>
-    )
+    return <Anmelden schritt={status.zweiterSchritt} meldung={meldung} testen={() => setAnsicht({ was: 'test' })}
+      fertig={async () => { setMeldung(''); await lade() }} />
   }
+  if (ansicht.was === 'sicherheit') return <Sicherheit zurueck={() => { start(); void lade() }} />
   if (!status.driveVerbunden) {
     return (
       <main className="mitte">
@@ -174,6 +170,7 @@ export function App() {
     <main className="seite">
       <header className="kopf">
         <h1>Familienablage</h1>
+        <button className="still" onClick={() => setAnsicht({ was: 'sicherheit' })}>Sicherheit</button>
         <button className="still" onClick={() => void api.abmelden().then(() => { setDaten(null); return lade() }, (e: Error) => setFehler(e.message))}>Abmelden</button>
       </header>
       {meldung && <p className="meldung gut" role="status">{meldung}</p>}

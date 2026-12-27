@@ -1,6 +1,7 @@
 import { PDFDocument } from 'pdf-lib'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { simulierteUmgebung } from '../dev/simulation.ts'
+import { Geraet } from '../dev/authenticator.ts'
 import { api } from '../server/api.ts'
 import { DRIVE_BERECHTIGUNG } from '../server/google.ts'
 import { bereinige } from '../server/verarbeitung.ts'
@@ -11,8 +12,11 @@ const JPEG = Uint8Array.from(Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP////
 const ID = '11111111-1111-4111-8111-111111111111'
 
 let sim: ReturnType<typeof simulierteUmgebung>
+let geraete: Record<string, Geraet>
 beforeEach(() => {
   sim = simulierteUmgebung()
+  geraete = {}
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 
@@ -21,16 +25,30 @@ const rufe = (pfad: string, cookie = '', init: RequestInit = {}) =>
 const post = (pfad: string, cookie: string, daten: unknown = {}) => rufe(pfad, cookie, { method: 'POST', body: JSON.stringify(daten) })
 const kekse = (r: Response) => r.headers.getSetCookie().map((c) => c.split(';')[0]).filter((c) => !c!.endsWith('=')).join('; ')
 
-async function login(email: string, start = 'anmelden', cookie = '', scope?: string) {
+async function google(email: string, start = 'anmelden', cookie = '', scope?: string) {
   const r = await rufe(start, cookie)
   const p = new URL(r.headers.get('location')!).searchParams
-  const code = Buffer.from(`${email}|${scope ?? p.get('scope')}`).toString('base64url')
-  const z = await rufe(`oauth/callback?code=${code}&state=${p.get('state')}`, kekse(r))
+  const code = Buffer.from(`${email}|${scope ?? p.get('scope')}|${p.get('nonce')}|${p.get('code_challenge')}`).toString('base64url')
+  const z = await rufe(`oauth/callback?code=${code}&state=${p.get('state')}`, [cookie, kekse(r)].filter(Boolean).join('; '))
   return { ziel: z.headers.get('location'), cookie: kekse(z) }
+}
+async function zweiterSchritt(was: 'neu' | 'anmelden', g: Geraet, cookie: string, geprueft = true, ursprung = URSPRUNG) {
+  const start = await post(`passkey/${was}/start`, cookie)
+  if (!start.ok) return start
+  const o = await start.json() as { challenge: string }
+  return post(`passkey/${was}`, `${cookie}; ${kekse(start)}`, was === 'neu' ? g.registriere(o, ursprung, geprueft) : g.bestaetige(o, ursprung, geprueft))
+}
+/** Kompletter Login: Google und Passkey */
+async function login(email: string) {
+  const halb = await google(email)
+  const neu = !geraete[email]
+  const r = await zweiterSchritt(neu ? 'neu' : 'anmelden', geraete[email] ??= new Geraet(), halb.cookie)
+  expect(r.status).toBe(200)
+  return { cookie: kekse(r) }
 }
 async function eingerichtet() {
   const { cookie } = await login('anna@example.com')
-  await login('anna@example.com', 'drive-verbinden', cookie)
+  await google('anna@example.com', 'drive-verbinden', cookie)
   return cookie
 }
 async function scanne(cookie: string, seiten = 2, ohneKi = false, id = ID) {
@@ -45,10 +63,10 @@ const uebersicht = async (cookie: string) => (await (await rufe('dokumente', coo
 
 describe('Zugang', () => {
   it('lässt nur eingetragene Konten hinein', async () => {
-    const fremd = await login('fremd@example.com')
+    const fremd = await google('fremd@example.com')
     expect(fremd).toEqual({ ziel: '/?meldung=nicht-erlaubt', cookie: '' })
     expect((await rufe('dokumente')).status).toBe(401)
-    expect((await rufe('dokumente', 'sitzung=falsch.falsch')).status).toBe(401)
+    expect((await rufe('dokumente', `__Host-sitzung=${'x'.repeat(43)}`)).status).toBe(401)
   })
   it('sperrt entfernte Nutzer sofort aus', async () => {
     const { cookie } = await login('ben@example.com')
@@ -65,12 +83,104 @@ describe('Zugang', () => {
     const ben = await login('ben@example.com')
     expect((await rufe('drive-verbinden', ben.cookie)).status).toBe(403)
     const anna = await login('anna@example.com')
-    expect((await login('ben@example.com', 'drive-verbinden', anna.cookie)).ziel).toBe('/?meldung=falsches-konto')
-    expect((await login('anna@example.com', 'drive-verbinden', anna.cookie, 'openid email')).ziel).toBe('/?meldung=drive-fehlt')
+    expect((await google('ben@example.com', 'drive-verbinden', anna.cookie)).ziel).toBe('/?meldung=falsches-konto')
+    expect((await google('anna@example.com', 'drive-verbinden', anna.cookie, 'openid email')).ziel).toBe('/?meldung=drive-fehlt')
   })
   it('speichert den Google-Zugang nur verschlüsselt', async () => {
     await eingerichtet()
     expect(JSON.stringify(sim.speicher.daten.get('einstellungen/zugang'))).not.toContain('dauer')
+  })
+})
+
+describe('Zweiter Schritt', () => {
+  const A = 'anna@example.com'
+  it('lässt mit Google allein nichts zu', async () => {
+    const { cookie } = await google(A)
+    expect((await rufe('dokumente', cookie)).status).toBe(401)
+    expect((await rufe('sicherheit', cookie)).status).toBe(401)
+    expect(await (await rufe('status', cookie)).json()).toEqual({ angemeldet: false, zweiterSchritt: 'einrichten' })
+  })
+  it('verlangt nach dem ersten Passkey immer diesen, auch bei gestohlenem Google-Konto', async () => {
+    await login(A)
+    const { cookie } = await google(A)
+    expect(await (await rufe('status', cookie)).json()).toEqual({ angemeldet: false, zweiterSchritt: 'bestaetigen' })
+    expect((await zweiterSchritt('neu', new Geraet(), cookie)).status).toBe(403)
+    expect((await zweiterSchritt('anmelden', new Geraet(), cookie)).status).toBe(401)
+    expect((await zweiterSchritt('anmelden', geraete[A]!, cookie)).status).toBe(200)
+  })
+  it('meldet auch ohne Google an, aber nur mit Fingerabdruck oder PIN und auf der echten Seite', async () => {
+    await login(A)
+    expect((await zweiterSchritt('anmelden', geraete[A]!, '', false)).status).toBe(401)
+    expect((await zweiterSchritt('anmelden', geraete[A]!, '', true, 'https://ablage.example.boese.example')).status).toBe(401)
+    const r = await zweiterSchritt('anmelden', geraete[A]!, '')
+    expect((await rufe('sicherheit', kekse(r))).status).toBe(200)
+  })
+  it('nimmt dieselbe Antwort kein zweites Mal an', async () => {
+    await login(A)
+    const start = await post('passkey/anmelden/start', '')
+    const antwort = geraete[A]!.bestaetige(await start.json() as { challenge: string }, URSPRUNG)
+    expect((await post('passkey/anmelden', kekse(start), antwort)).status).toBe(200)
+    expect((await post('passkey/anmelden', kekse(start), antwort)).status).toBe(401)
+  })
+  it('lässt niemanden mit dem Passkey des anderen als jemand anderes hinein', async () => {
+    await login(A)
+    const ben = await google('ben@example.com')
+    await zweiterSchritt('neu', new Geraet(), ben.cookie)
+    expect((await zweiterSchritt('anmelden', geraete[A]!, ben.cookie)).status).toBe(401)
+  })
+  it('beendet Sitzungen beim Abmelden wirklich, auch für kopierte Cookies', async () => {
+    const { cookie } = await login(A)
+    await post('abmelden', cookie)
+    expect((await rufe('sicherheit', cookie)).status).toBe(401)
+  })
+  it('lässt Sitzungen ablaufen', async () => {
+    const jetzt = Date.now()
+    const { cookie } = await login(A)
+    const uhr = vi.spyOn(Date, 'now')
+    try {
+      for (let h = 11; h < 7 * 24; h += 11) {
+        uhr.mockReturnValue(jetzt + h * 3600_000)
+        expect((await rufe('sicherheit', cookie)).status).toBe(200)
+      }
+      uhr.mockReturnValue(jetzt + (7 * 24 + 1) * 3600_000)
+      expect((await rufe('sicherheit', cookie)).status).toBe(401)
+      const zweite = await login(A)
+      uhr.mockReturnValue(jetzt + (7 * 24 + 14) * 3600_000)
+      expect((await rufe('sicherheit', zweite.cookie)).status).toBe(401)
+    } finally { uhr.mockRestore() }
+  })
+  it('meldet andere Geräte ab und verlangt für Passkeys eine frische Bestätigung', async () => {
+    const alt = await login(A)
+    const neu = await login(A)
+    expect((await zweiterSchritt('neu', new Geraet(), neu.cookie)).status).toBe(200)
+    const lage = await (await rufe('sicherheit', neu.cookie)).json() as { passkeys: { id: string }[]; sitzungen: unknown[] }
+    expect([lage.passkeys.length, lage.sitzungen.length]).toEqual([2, 2])
+    const weg = `passkey/liste/${lage.passkeys[1]!.id}`
+    const uhr = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 6 * 60_000)
+    expect(await (await rufe(weg, neu.cookie, { method: 'DELETE' })).json()).toMatchObject({ code: 'bestaetigen' })
+    expect((await zweiterSchritt('neu', new Geraet(), neu.cookie)).status).toBe(403)
+    uhr.mockRestore()
+    expect((await rufe(weg, neu.cookie, { method: 'DELETE' })).status).toBe(200)
+    expect((await rufe('sicherheit', alt.cookie)).status).toBe(401)
+    expect((await rufe(`passkey/liste/${lage.passkeys[0]!.id}`, neu.cookie, { method: 'DELETE' })).status).toBe(409)
+  })
+  it('speichert keine verwendbaren Sitzungsschlüssel', async () => {
+    const { cookie } = await login(A)
+    const token = cookie.split('=')[1]!
+    expect(token).toHaveLength(43)
+    expect(JSON.stringify([...sim.speicher.daten])).not.toContain(token)
+  })
+  it('setzt Cookies nur verschlüsselt und unerreichbar für Skripte', async () => {
+    const { cookie } = await google(A)
+    const r = await zweiterSchritt('neu', new Geraet(), cookie)
+    const c = r.headers.getSetCookie().find((x) => x.includes('sitzung='))!
+    for (const teil of ['__Host-', 'HttpOnly', 'Secure', 'SameSite=Lax', 'Path=/']) expect(c).toContain(teil)
+  })
+  it('weist Aufrufe von anderen Webseiten und kaputte Eingaben ab', async () => {
+    const { cookie } = await login(A)
+    expect((await rufe('dokumente', cookie, { headers: { 'sec-fetch-site': 'cross-site' } })).status).toBe(403)
+    expect((await rufe('passkey/anmelden', cookie, { method: 'POST', body: '{' })).status).toBe(400)
+    expect((await post('passkey/anmelden', cookie, null)).status).toBe(401)
   })
 })
 
@@ -81,7 +191,7 @@ describe('Einrichtung', () => {
     expect(vorher).toContain('Familienablage/00 Eingang')
     expect(vorher).toContain('Familienablage/10 Sonstiges')
     expect(sim.google.blatt('Dokumente').zeilen[0]).toContain('Dokumentdatum')
-    await login('anna@example.com', 'drive-verbinden', cookie)
+    await google('anna@example.com', 'drive-verbinden', cookie)
     expect(sim.google.pfade()).toEqual(vorher)
     expect(sim.google.freigaben.map((f) => f.email)).toEqual(['ben@example.com'])
     expect(DRIVE_BERECHTIGUNG).toMatch(/drive\.file$/)

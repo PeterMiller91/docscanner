@@ -1,4 +1,5 @@
 // Google und Claude im Arbeitsspeicher, für Tests und "npm run dev". Wird nie ausgeliefert.
+import { createHash } from 'node:crypto'
 import { GEMEINSAM } from '../shared/dokument.ts'
 import { verarbeite } from '../server/verarbeitung.ts'
 import type { Erkenner, Speicher, Umgebung } from '../server/umgebung.ts'
@@ -38,8 +39,9 @@ export class SimuliertesGoogle {
       if (f.get('grant_type') === 'refresh_token') {
         return this.widerrufen ? antwort({ error: 'invalid_grant' }, 400) : antwort({ access_token: 'zugang', expires_in: 3600 })
       }
-      const [email, scope] = Buffer.from(f.get('code')!, 'base64url').toString().split('|')
-      const inhalt = Buffer.from(JSON.stringify({ email, email_verified: true, aud: f.get('client_id') })).toString('base64url')
+      const [email, scope, nonce, pkce] = Buffer.from(f.get('code')!, 'base64url').toString().split('|')
+      if (!f.get('code_verifier') || createHash('sha256').update(f.get('code_verifier')!).digest('base64url') !== pkce) return antwort({ error: 'invalid_grant' }, 400)
+      const inhalt = Buffer.from(JSON.stringify({ email, email_verified: true, aud: f.get('client_id'), iss: 'https://accounts.google.com', exp: Math.floor(Date.now() / 1000) + 3600, nonce })).toString('base64url')
       return antwort({ access_token: 'zugang', expires_in: 3600, refresh_token: 'dauer', scope, id_token: `x.${inhalt}.x` })
     }
     if (new Headers(init.headers).get('Authorization') !== 'Bearer zugang') return antwort({}, 401)

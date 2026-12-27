@@ -4,6 +4,6 @@
   "private": true,
   "type": "commonjs",
   "main": "app.js",
-  "engines": { "node": ">=20.12" },
+  "engines": { "node": ">=22" },
   "scripts": { "start": "node app.js" }
 }

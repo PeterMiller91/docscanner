@@ -23,11 +23,11 @@ interface TokenAntwort {
 const getrennt = () =>
   new AppFehler(409, 'Google Drive ist nicht verbunden. Bitte neu verbinden.', 'drive_getrennt')
 
-export async function tauscheCode(u: Umgebung, code: string, rueckadresse: string): Promise<TokenAntwort> {
+export async function tauscheCode(u: Umgebung, code: string, rueckadresse: string, verifizierer: string): Promise<TokenAntwort> {
   const r = await u.fetch(TOKEN_URL, {
     method: 'POST',
     body: new URLSearchParams({
-      code, redirect_uri: rueckadresse, grant_type: 'authorization_code',
+      code, code_verifier: verifizierer, redirect_uri: rueckadresse, grant_type: 'authorization_code',
       client_id: u.konfiguration.clientId, client_secret: u.konfiguration.clientSecret,
     }),
   })
@@ -37,11 +37,15 @@ export async function tauscheCode(u: Umgebung, code: string, rueckadresse: strin
 }
 
 /** Das Token kommt direkt per TLS von Google, deshalb genügt hier das Lesen ohne Signaturprüfung. */
-export function leseEmail(idToken: string | undefined, clientId: string): string | null {
+export function leseEmail(idToken: string | undefined, clientId: string, nonce: string): string | null {
   const teil = idToken?.split('.')[1]
   if (!teil) return null
-  const p = JSON.parse(Buffer.from(teil, 'base64url').toString()) as { email?: string; email_verified?: boolean; aud?: string }
-  return p.aud === clientId && p.email_verified && p.email ? p.email.toLowerCase() : null
+  const p = JSON.parse(Buffer.from(teil, 'base64url').toString()) as {
+    email?: string; email_verified?: boolean; aud?: string; iss?: string; exp?: number; nonce?: string
+  }
+  const echt = p.aud === clientId && p.nonce === nonce && (p.exp ?? 0) * 1000 > Date.now()
+    && (p.iss === 'https://accounts.google.com' || p.iss === 'accounts.google.com')
+  return echt && p.email_verified === true && p.email ? p.email.toLowerCase() : null
 }
 
 export async function speichereZugang(u: Umgebung, refreshToken: string): Promise<void> {

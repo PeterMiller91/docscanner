@@ -1,14 +1,15 @@
 // Einstieg auf dem Server. Plesk startet die gebündelte Fassung app.js über Phusion Passenger.
-import { existsSync, readFileSync } from 'node:fs'
+import { chmodSync, existsSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { createServer, type ServerResponse } from 'node:http'
 import { homedir } from 'node:os'
 import { extname, join, resolve, sep } from 'node:path'
 import { parseEnv } from 'node:util'
-import { api } from './api.ts'
+import { api, hatSitzung } from './api.ts'
 import { dateispeicher } from './dateispeicher.ts'
 import { erstelleErkenner } from './erkennung.ts'
-import { alsRequest, sendeAntwort } from './http.ts'
+import { alsRequest, kopfzeilen, sendeAntwort } from './http.ts'
+import { Begrenzer, SCHUTZKOPF, absender } from './schutz.ts'
 import { AppFehler, leseKonfiguration, type Umgebung } from './umgebung.ts'
 import { verarbeite } from './verarbeitung.ts'
 
@@ -18,9 +19,15 @@ const EINSTELLUNGEN = join(DATEN, 'einstellungen.env')
 
 function baueUmgebung(): { u: Umgebung; ursprung: string } {
   const datei = existsSync(EINSTELLUNGEN) ? parseEnv(readFileSync(EINSTELLUNGEN, 'utf8')) : {}
+  if (existsSync(EINSTELLUNGEN)) {
+    // Der Dateimanager legt Dateien für alle lesbar an, hier stehen aber die Schlüssel.
+    for (const [pfad, rechte] of [[DATEN, 0o700], [EINSTELLUNGEN, 0o600]] as const) {
+      try { chmodSync(pfad, rechte) } catch (e) { console.warn('Rechte nicht änderbar', e) }
+    }
+  }
   const env = (name: string) => process.env[name] || datei[name]
   if (!env('NUTZER') && !existsSync(EINSTELLUNGEN)) {
-    throw new AppFehler(500, `Noch nicht eingerichtet. Erwartet wird die Datei ${EINSTELLUNGEN}`, 'konfiguration')
+    throw new AppFehler(500, 'Noch nicht eingerichtet. Es fehlt die Datei scan-ablage/einstellungen.env.', 'konfiguration')
   }
   const konfiguration = leseKonfiguration(env)
   const adresse = env('ADRESSE')?.trim() ?? ''
@@ -59,11 +66,20 @@ async function datei(res: ServerResponse, pfad: string): Promise<void> {
   res.end(inhalt)
 }
 
-const server = createServer((req, res) => {
+const alles = new Begrenzer(600, 6000)
+const zugang = new Begrenzer(30, 600)
+
+const server = createServer({ headersTimeout: 15_000, requestTimeout: 120_000, maxHeaderSize: 16_384 }, (req, res) => {
   void (async () => {
-    res.setHeader('X-Frame-Options', 'DENY')
-    res.setHeader('X-Content-Type-Options', 'nosniff')
-    res.setHeader('Referrer-Policy', 'same-origin')
+    for (const [name, wert] of Object.entries(SCHUTZKOPF)) res.setHeader(name, wert)
+    const methode = req.method ?? ''
+    if (!['GET', 'HEAD', 'POST', 'PUT', 'DELETE'].includes(methode)) { res.statusCode = 405; return void res.end() }
+    const ip = absender(req.headers, req.socket.remoteAddress)
+    const fuerZugang = /^\/api\/(anmelden|oauth|passkey)/.test(req.url ?? '')
+    if (!alles.erlaubt(ip) || (fuerZugang && !zugang.erlaubt(ip))) {
+      res.setHeader('Retry-After', '60')
+      return sendeAntwort(res, Response.json({ fehler: 'Zu viele Anfragen. Bitte eine Minute warten.', code: 'fehler' }, { status: 429 }))
+    }
     const pfad = decodeURIComponent((req.url ?? '/').split('?')[0]!)
     if (!pfad.startsWith('/api/')) return datei(res, pfad)
     let umgebung: ReturnType<typeof baueUmgebung>
@@ -74,7 +90,8 @@ const server = createServer((req, res) => {
       if (!(e instanceof AppFehler)) throw e
       return sendeAntwort(res, Response.json({ fehler: e.message, code: e.code }, { status: e.status }))
     }
-    const anfrage = await alsRequest(req, umgebung.ursprung)
+    const drin = methode === 'PUT' && await hatSitzung(umgebung.u, kopfzeilen(req, umgebung.ursprung))
+    const anfrage = await alsRequest(req, umgebung.ursprung, drin)
     return sendeAntwort(res, anfrage
       ? await api(umgebung.u, anfrage)
       : Response.json({ fehler: 'Die Seite ist zu groß.', code: 'fehler' }, { status: 413 }))

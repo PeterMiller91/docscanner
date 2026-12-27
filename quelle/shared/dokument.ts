@@ -66,8 +66,15 @@ export interface Uebersicht {
   kategorien: string[]
 }
 
+export interface Sicherheitslage {
+  passkeys: { id: string; name: string; erstellt: number; zuletzt: number }[]
+  sitzungen: { geraet: string; erstellt: number; zuletzt: number; aktuell: boolean }[]
+}
+
 export interface Status {
   angemeldet: boolean
+  /** Google hat das Konto bestätigt, der Passkey fehlt noch. */
+  zweiterSchritt?: 'bestaetigen' | 'einrichten'
   name?: string
   personen?: string[]
   istInhaber?: boolean

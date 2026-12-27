@@ -29,7 +29,7 @@ Bei der Subdomain **Node.js** öffnen:
 
 | Feld | Wert |
 |---|---|
-| Node.js-Version | 20 oder neuer (mindestens 20.12) |
+| Node.js-Version | 22 oder neuer |
 | Anwendungsmodus | production |
 | Anwendungsstamm | `/scan.eure-domain.de` |
 | Dokumentenstamm | `/scan.eure-domain.de/public` |
@@ -58,14 +58,27 @@ Der Ordner `scan-ablage` enthält auch die Daten der App. Er darf nie in einem �
 
 ### 5. Loslegen
 
-1. Der Inhaber (erste Adresse in `NUTZER`) meldet sich an und tippt auf „Google Drive verbinden“. Dabei entstehen Ordner und Register, und der Ordner wird für den zweiten Nutzer freigegeben.
-2. Seite auf beiden Handys in Chrome zum Startbildschirm hinzufügen.
+1. Beide melden sich **möglichst sofort** einmal mit Google an und legen dabei ihren Passkey an (Fingerabdruck, Gesicht oder Bildschirm-PIN). Bis dahin schützt nur das Google-Konto.
+2. Der Inhaber (erste Adresse in `NUTZER`) tippt auf „Google Drive verbinden“. Dabei entstehen Ordner und Register, und der Ordner wird für den zweiten Nutzer freigegeben.
+3. Unter „Sicherheit“ einen zweiten Passkey anlegen, zum Beispiel auf dem PC, als Ersatz bei Handyverlust.
+4. Seite auf beiden Handys in Chrome zum Startbildschirm hinzufügen.
 
 ## Aktualisieren
 
 In Plesk bei **Git** auf „Pull“ klicken, oder per SSH im Repository `git pull`. Jede neue Version ändert `tmp/restart.txt`, dadurch startet die App von selbst neu. Falls nicht: in Plesk bei Node.js „App neu starten“.
 
 Wer nach jedem Push automatisch aktualisieren will, trägt die Webhook-Adresse aus den Plesk-Git-Einstellungen in GitHub unter Settings > Webhooks ein.
+
+## Sicherheit
+
+- **Anmeldung in zwei Schritten:** Google bestätigt das Konto, der Passkey die Person am Gerät. Danach genügt der Passkey. Passkeys funktionieren nur auf der echten Adresse, nachgebaute Seiten gehen leer aus.
+- **Sitzungen** enden nach 12 Stunden ohne Nutzung, spätestens nach 7 Tagen. Unter „Sicherheit“ lassen sich andere Geräte sofort abmelden.
+- **Neue Passkeys** und das Entfernen verlangen eine Bestätigung, die höchstens 5 Minuten alt ist.
+- **Anfragen** sind pro Anschluss begrenzt: 600 pro Minute, davon 30 für die Anmeldung. Große Inhalte nimmt der Server nur von Angemeldeten an.
+- **Handy verloren:** mit einem anderen Gerät anmelden und unter „Sicherheit“ den Passkey entfernen.
+- **Alle Passkeys verloren:** im Plesk-Dateimanager den Ordner `scan-ablage/daten/passkeys` löschen und sofort neu einrichten. Das setzt beide Nutzer zurück. Wer Zugang zu Plesk hat, kommt also an die Ablage. Plesk braucht deshalb ebenfalls ein starkes Passwort und zwei Faktoren.
+- **HTTPS erzwingen:** in Plesk bei den Hosting-Einstellungen der Subdomain die dauerhafte Weiterleitung von HTTP zu HTTPS einschalten.
+- **Google-Konten** beide mit Zwei-Faktor-Anmeldung schützen. Die fertigen Dokumente liegen in Drive und sind nur so sicher wie diese Konten.
 
 ## Gut zu wissen
 

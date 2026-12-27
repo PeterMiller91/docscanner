@@ -99,7 +99,7 @@ Offline-Puffer
 | Oberfläche | React + TypeScript + Vite, als PWA |
 | Zuschnitt | scanic (rund 0,1 MB statt 13 MB bei OpenCV.js) mit Eckenmodell, Ecken von Hand nachziehbar |
 | Server | Node.js auf netcup-Webhosting mit Plesk, Aktualisierung per `git pull`, Erkennung läuft im Hintergrund |
-| Login | Google-Anmeldung, nur eure zwei Adressen sind zugelassen |
+| Login | Google-Anmeldung nur für eure zwei Adressen, dazu ein Passkey (Fingerabdruck oder PIN) als zweiter Schritt |
 | Erkennung | Claude Opus 5.6 mit fest vorgegebenem Antwortformat |
 
 **Warum ein Drive-Konto?** Die sparsame Google-Berechtigung `drive.file` gibt der App nur Zugriff auf Dateien, die sie selbst angelegt hat, und zwar je Google-Nutzer. Lüde jeder ins eigene Konto, sähe die App unter dem einen Login die Dateien des anderen nicht. Deshalb schreibt der Server immer mit dem Zugang eines Kontos. Der andere Partner sieht alles über die normale Ordnerfreigabe. Die App kommt dabei nicht an eure übrigen Drive-Dateien.

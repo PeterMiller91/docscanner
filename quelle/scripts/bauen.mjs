@@ -8,7 +8,7 @@ await rm('../web', { recursive: true, force: true })
 await build({ logLevel: 'warn', build: { outDir: '../web', emptyOutDir: true } })
 await buendle({
   entryPoints: ['server/start.ts'], outfile: '../app.js',
-  bundle: true, platform: 'node', format: 'cjs', target: 'node20', minify: true, legalComments: 'none', logLevel: 'warning',
+  bundle: true, platform: 'node', format: 'cjs', target: 'node22', minify: true, legalComments: 'none', logLevel: 'warning',
 })
 
 const hash = createHash('sha256')

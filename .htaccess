@@ -5,5 +5,8 @@ RewriteEngine On
 RewriteRule ^$ web/index.html [L]
 RewriteRule ^(assets/.+|icon[^/]*|app\.webmanifest)$ web/$1 [L]
 RewriteRule ^(quelle|tmp)/ - [F]
+# .well-known braucht Let's Encrypt für das Zertifikat
+RewriteRule (^|/)\.(?!well-known(/|$)) - [F]
+RewriteRule ^(app\.js|package(-lock)?\.json|.*\.md)$ - [F]
 </IfModule>
 AddType application/manifest+json .webmanifest

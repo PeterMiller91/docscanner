@@ -13,14 +13,14 @@ function demo(): Plugin {
       const { u } = simulierteUmgebung(1500)
       server.middlewares.use(async (req, res, next) => {
         if (!req.url?.startsWith('/api/')) return next()
-        const anfrage = await alsRequest(req, `http://${req.headers.host}`)
+        const anfrage = await alsRequest(req, `http://${req.headers.host}`, true)
         if (!anfrage) return next(new Error('Anfrage zu groß'))
         const antwort = await api(u, anfrage)
         // Statt zu Google geht es direkt zurück, angemeldet als Anna.
         const ziel = antwort.headers.get('location')
         if (ziel?.startsWith('https://accounts.google.com')) {
           const p = new URL(ziel).searchParams
-          const code = Buffer.from(`anna@example.com|${p.get('scope')}`).toString('base64url')
+          const code = Buffer.from(`anna@example.com|${p.get('scope')}|${p.get('nonce')}|${p.get('code_challenge')}`).toString('base64url')
           antwort.headers.set('Location', `/api/oauth/callback?${new URLSearchParams({ code, state: p.get('state')! })}`)
         }
         await sendeAntwort(res, antwort)

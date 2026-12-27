@@ -9,7 +9,7 @@ import { api, hatSitzung } from './api.ts'
 import { dateispeicher } from './dateispeicher.ts'
 import { erstelleErkenner } from './erkennung.ts'
 import { alsRequest, kopfzeilen, sendeAntwort } from './http.ts'
-import { Begrenzer, SCHUTZKOPF, absender } from './schutz.ts'
+import { Begrenzer, SCHUTZKOPF, absender, istZugang } from './schutz.ts'
 import { AppFehler, leseKonfiguration, type Umgebung } from './umgebung.ts'
 import { verarbeite } from './verarbeitung.ts'
 
@@ -75,7 +75,7 @@ const server = createServer({ headersTimeout: 15_000, requestTimeout: 120_000, m
     const methode = req.method ?? ''
     if (!['GET', 'HEAD', 'POST', 'PUT', 'DELETE'].includes(methode)) { res.statusCode = 405; return void res.end() }
     const ip = absender(req.headers, req.socket.remoteAddress)
-    const fuerZugang = /^\/api\/(anmelden|oauth|passkey)/.test(req.url ?? '')
+    const fuerZugang = istZugang(req.url ?? '/')
     if (!alles.erlaubt(ip) || (fuerZugang && !zugang.erlaubt(ip))) {
       res.setHeader('Retry-After', '60')
       return sendeAntwort(res, Response.json({ fehler: 'Zu viele Anfragen. Bitte eine Minute warten.', code: 'fehler' }, { status: 429 }))

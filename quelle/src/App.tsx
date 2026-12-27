@@ -47,7 +47,7 @@ export function App() {
   useEffect(() => {
     const m = new URLSearchParams(location.search).get('meldung')
     if (m) {
-      setMeldung(MELDUNGEN[m] ?? '')
+      setMeldung(Object.hasOwn(MELDUNGEN, m) ? MELDUNGEN[m]! : '')
       history.replaceState(null, '', '/')
     }
     void lade()

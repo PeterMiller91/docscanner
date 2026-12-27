@@ -32,6 +32,12 @@ export function absender(kopf: IncomingHttpHeaders, verbindung: string | undefin
   return isIP(ip) === 6 && !ip.startsWith('::ffff:') ? ip.split(':').slice(0, 4).join(':') : ip
 }
 
+/** Zerlegt den Pfad genauso wie api(), damit Schreibweisen wie /api//anmelden nicht an der Bremse vorbeikommen. */
+export function istZugang(url: string): boolean {
+  const pfad = URL.canParse(url, 'http://x') ? new URL(url, 'http://x').pathname : ''
+  return pfad.startsWith('/api/') && ['anmelden', 'oauth', 'passkey'].includes(pfad.split('/').filter(Boolean)[1] ?? '')
+}
+
 /** Zählt Anfragen pro Absender in festen Zeitfenstern von einer Minute. */
 export class Begrenzer {
   private zaehler = new Map<string, number>()

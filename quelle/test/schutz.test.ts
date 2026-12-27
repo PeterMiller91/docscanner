@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
-import { Begrenzer, STIL_ECKEN, absender } from '../server/schutz.ts'
+import { Begrenzer, STIL_ECKEN, absender, istZugang } from '../server/schutz.ts'
 
 it('glaubt nur dem hinteren Teil von X-Forwarded-For', () => {
   expect(absender({ 'x-forwarded-for': '1.1.1.1, 93.184.216.34, 127.0.0.1' }, '127.0.0.1')).toBe('93.184.216.34')
@@ -18,4 +18,8 @@ it('erlaubt genau das Stil-Element des Ecken-Editors', () => {
   const quelle = readFileSync('node_modules/scanic/dist/scanic.js', 'utf8')
   const css = JSON.parse(/createElement\("style"\);[^"]*?textContent=("(?:[^"\\]|\\.)*")/.exec(quelle)![1]!) as string
   expect(`sha256-${createHash('sha256').update(css).digest('base64')}`).toBe(STIL_ECKEN)
+})
+it('erkennt Anmeldeversuche in jeder Schreibweise', () => {
+  for (const u of ['/api/anmelden', '/api//anmelden', '/api/./passkey/neu', '/api/x/../oauth/callback?a=b']) expect(istZugang(u)).toBe(true)
+  for (const u of ['/', '/api/status', '/api/dokumente/passkey', '/?x=/api/anmelden']) expect(istZugang(u)).toBe(false)
 })
